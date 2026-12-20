@@ -14,14 +14,19 @@ $reportPath = Join-Path $OutputDirectory "device-report.txt"
 $lines = [System.Collections.Generic.List[string]]::new()
 $lines.Add("AmberOS read-only device audit")
 $lines.Add(("Collected: {0:yyyy-MM-dd HH:mm:ss zzz}" -f (Get-Date)))
-$lines.Add("No IMEI, serial number, product ID, modem calibration or account identifiers are queried.")
+$lines.Add("The report excludes ADB serials, IMEI, product IDs, modem calibration and account identifiers.")
 $lines.Add("")
 
+# adb devices displays serials on screen; only count authorized devices here.
+# Never write the raw adb devices output into the report.
 $devices = (& adb devices) 2>&1
 $ready = @($devices | Select-String "\sdevice$")
 if ($ready.Count -ne 1) {
-    $devices | ForEach-Object { $lines.Add($_.ToString()) }
-    $lines.Add("")
+    $unauthorized = @($devices | Select-String "\sunauthorized$").Count
+    $offline = @($devices | Select-String "\soffline$").Count
+    $lines.Add(("Authorized device count: {0}" -f $ready.Count))
+    $lines.Add(("Unauthorized device count: {0}" -f $unauthorized))
+    $lines.Add(("Offline device count: {0}" -f $offline))
     $lines.Add("Expected exactly one authorized device. Check USB debugging and accept the RSA prompt.")
     $lines | Set-Content -Encoding UTF8 $reportPath
     throw "Expected exactly one authorized ADB device. Report saved to $reportPath"
